@@ -42,7 +42,8 @@ function parseArgs(argv) {
     } else if (arg === '--pass-env') {
       if (argv[at + 1] === undefined) throw new Error('--pass-env needs a value.');
       result.passEnv = require('../src/lib/agents/registration').passEnvNames(argv[++at]);
-    } else if (arg === '--enable-role-control') result.enableRoleControl = true;
+    } else if (arg === '--underscore-tool-names') result.underscoreToolNames = true;
+    else if (arg === '--enable-role-control') result.enableRoleControl = true;
     else if (arg === '--plugin') result.plugin = true;
     else if (arg === '--enable-workers') result.enableWorkers = true;
     else if (arg === '--add') result.add = true;
@@ -61,6 +62,7 @@ function parseArgs(argv) {
     throw new Error('The actor must be a described agent or local for a direct model worker.');
   }
   if (result.enableRoleControl && (result.args.length !== 1 || result.args[0] !== 'serve')) throw new Error('--enable-role-control applies only to serve.');
+  if (result.underscoreToolNames && (result.args.length !== 1 || result.args[0] !== 'serve')) throw new Error('--underscore-tool-names applies only to serve.');
   if (result.treeKey !== undefined && (result.args.length !== 1 || result.args[0] !== 'serve')) throw new Error('--tree-key applies only to serve.');
   const paged = ['offset', 'limit', 'revision'].some(key => result[key] !== undefined);
   if ((paged && (!['ledger', 'tasks', 'memory', 'audit', 'settings', 'status'].includes(result.args[0]) || !(result.json || result.text)))
@@ -189,6 +191,7 @@ async function main(argv) {
     } finally { process.removeListener('SIGINT', stop); }
   }
   if (options.enableRoleControl && options.args[0] !== 'serve') throw new Error('--enable-role-control applies only to serve.');
+  if (options.underscoreToolNames && options.args[0] !== 'serve') throw new Error('--underscore-tool-names applies only to serve.');
   if (options.passEnv !== undefined && options.args[0] !== 'setup') throw new Error('--pass-env applies to setup.');
   if (options.json && options.text) throw new Error('Choose --json or --text.');
   if ((options.width || options.surface) && !options.text) throw new Error('--width and --surface require --text.');
@@ -281,7 +284,7 @@ async function main(argv) {
     out('ToolsEnabled Fleet host mode initialized.'); out('Fleet tools follow how you started your agent, minus role limits. --tier is optional: narrow Fleet tools further.'); out(runtime.HOST_WARNING);
     out(config.workers ? runtime.WORKER_WARNING : 'Workers are off.'); return;
   }
-  if (options.args[0] === 'serve') { await runtime.serveHost(config, { actor: options.actor, treeKey: options.treeKey ?? null, enableRoleControl: options.enableRoleControl === true }); return; }
+  if (options.args[0] === 'serve') { await runtime.serveHost(config, { actor: options.actor, treeKey: options.treeKey ?? null, enableRoleControl: options.enableRoleControl === true, underscoreToolNames: options.underscoreToolNames === true }); return; }
   const command = options.args[0];
   const readOnly = command === 'tree'
     || command === 'ledger' && options.args.length === 1

@@ -561,8 +561,17 @@ function underscoreWireAliases(tools) {
   return aliases;
 }
 
-function underscoreWireTools(tools, actor) {
-  if (!AGENT_REGISTRY.usesUnderscoreToolNames(AGENT_REGISTRY.activeRegistry(), actor)) return tools;
+// A client may opt into underscore wire names per launch (e.g. Antigravity
+// on Windows, whose descriptor rejects dotted names) without changing its
+// actor: the mapping stays presentation-only and dispatch still resolves
+// the canonical Function ID.
+function wantsUnderscoreNames(options = {}) {
+  return options.underscoreToolNames === true
+    || AGENT_REGISTRY.usesUnderscoreToolNames(AGENT_REGISTRY.activeRegistry(), options.agentActor);
+}
+
+function underscoreWireTools(tools, actor, options = {}) {
+  if (!wantsUnderscoreNames({ ...options, agentActor: actor })) return tools;
   underscoreWireAliases(tools); // Validate the complete surface before advertising it.
   return tools.map(tool => ({
     ...tool,
@@ -638,7 +647,7 @@ async function dispatch(message, options = {}) {
 
   if (message.method === 'tools/list') {
     requireObject(message.params, 'tools/list params', true);
-    return { tools: underscoreWireTools(listTools(enumerationView), options.agentActor) };
+    return { tools: underscoreWireTools(listTools(enumerationView), options.agentActor, options) };
   }
 
   if (message.method === 'tools/call') {
@@ -647,7 +656,7 @@ async function dispatch(message, options = {}) {
     // An underscore-name agent may name only a wire alias advertised by this
     // exact current enumeration. Other actors retain the direct canonical path
     // and do not pay an enumeration cost on calls.
-    const canonicalName = AGENT_REGISTRY.usesUnderscoreToolNames(AGENT_REGISTRY.activeRegistry(), options.agentActor)
+    const canonicalName = wantsUnderscoreNames(options)
       ? resolveUnderscoreWireName(params.name, listTools(enumerationView))
       : params.name;
     try {
